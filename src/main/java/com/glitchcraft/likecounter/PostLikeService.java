@@ -1,6 +1,8 @@
 package com.glitchcraft.likecounter;
 
 import java.util.Optional;
+
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -25,30 +27,41 @@ public class PostLikeService {
 
     public LikeResponse likePost(String postId, String userId) {
 
-        int rowsAffected = jdbcClient.sql("""
-                        WITH inserted AS (INSERT INTO post_likes (post_id, user_id) VALUES (:postId, :userId) ON CONFLICT (post_id, user_id) DO NOTHING RETURNING 1)\s
-                            UPDATE posts SET like_count = like_count + 1 WHERE id = :postId AND EXISTS (SELECT 1 FROM inserted);""")
-                .param("postId", postId)
-                .param("userId", userId)
-                .update();
+        try {
+            int rowsAffected = jdbcClient.sql("""
+                            WITH inserted AS (INSERT INTO post_likes (post_id, user_id) VALUES (:postId, :userId) ON CONFLICT (post_id, user_id) DO NOTHING RETURNING 1)\s
+                                UPDATE posts SET like_count = like_count + 1 WHERE id = :postId AND EXISTS (SELECT 1 FROM inserted);""")
+                    .param("postId", postId)
+                    .param("userId", userId)
+                    .update();
 
-        if(rowsAffected > 0) {
-            return new LikeResponse(postId, userId, true, false);
+            if(rowsAffected > 0) {
+                return new LikeResponse(postId, userId, true, false);
+            }
         }
+        catch (DataIntegrityViolationException e){
+            return new LikeResponse(postId, userId, false, false);
+        }
+
         return new LikeResponse(postId, userId, false, false);
 
     }
 
     public LikeResponse unlikePost(String postId, String userId) {
-        int rowsAffected = jdbcClient.sql(""" 
-                With deleted as (DELETE FROM post_likes WHERE post_id = :postId AND user_id = :userId Returning 1)\s
-                    UPDATE posts SET like_count = like_count - 1 WHERE id = :postId AND EXISTS (Select 1 From deleted);""")
-                .param("postId", postId)
-                .param("userId", userId)
-                .update();
+        try{
+            int rowsAffected = jdbcClient.sql(""" 
+                    With deleted as (DELETE FROM post_likes WHERE post_id = :postId AND user_id = :userId Returning 1)\s
+                        UPDATE posts SET like_count = like_count - 1 WHERE id = :postId AND EXISTS (Select 1 From deleted);""")
+                    .param("postId", postId)
+                    .param("userId", userId)
+                    .update();
 
-        if(rowsAffected  == 0)
-            return new LikeResponse(postId, userId, false, false);
+            if(rowsAffected  == 0)
+                return new LikeResponse(postId, userId, false, false);
+        }
+        catch(DataIntegrityViolationException e){
+            return new LikeResponse(postId, userId, false, true);
+        }
 
 
         return new LikeResponse(postId, userId, false, true);

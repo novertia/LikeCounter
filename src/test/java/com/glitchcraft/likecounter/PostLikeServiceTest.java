@@ -60,6 +60,18 @@ class PostLikeServiceTest {
     }
 
     @Test
+    void handleLikesForPostAndUserNotPresent(){
+        postLikeService.likePost("post-100", "user-202");
+        assert(postLikeService.getPost("post-100").isEmpty());
+    }
+
+    @Test
+    void handleUnLikesForPostAndUserNotPresent(){
+        postLikeService.unlikePost("post-100", "user-202");
+        assert(postLikeService.getPost("post-100").isEmpty());
+    }
+
+    @Test
     void handlesConcurrentDuplicateLikesFromSameUser() {
         runConcurrently(100, () -> postLikeService.likePost("post-1", "user-1"));
 
