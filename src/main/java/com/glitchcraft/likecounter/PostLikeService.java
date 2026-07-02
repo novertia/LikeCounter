@@ -5,6 +5,7 @@ import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PostLikeService {
@@ -14,6 +15,7 @@ public class PostLikeService {
         this.jdbcClient = jdbcClient;
     }
 
+    @Transactional(readOnly = true)
     public Optional<PostResponse> getPost(String postId) {
         return jdbcClient.sql("SELECT id, title, like_count FROM posts WHERE id = :postId")
                 .param("postId", postId)
@@ -39,8 +41,8 @@ public class PostLikeService {
                 return new LikeResponse(postId, userId, true, false);
             }
         }
-        catch (DataIntegrityViolationException e){
-            return new LikeResponse(postId, userId, false, false);
+        catch (DataIntegrityViolationException ignored){
+
         }
 
         return new LikeResponse(postId, userId, false, false);
@@ -60,7 +62,7 @@ public class PostLikeService {
                 return new LikeResponse(postId, userId, false, false);
         }
         catch(DataIntegrityViolationException e){
-            return new LikeResponse(postId, userId, false, true);
+            return new LikeResponse(postId, userId, false, false);
         }
 
 
