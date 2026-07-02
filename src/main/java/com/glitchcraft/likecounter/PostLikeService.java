@@ -24,41 +24,32 @@ public class PostLikeService {
     }
 
     public LikeResponse likePost(String postId, String userId) {
-        Integer existing = jdbcClient.sql("""
-                        SELECT COUNT(*)
-                        FROM post_likes
-                        WHERE post_id = :postId AND user_id = :userId
-                        """)
+
+        int rowsAffected = jdbcClient.sql("""
+                        WITH inserted AS (INSERT INTO post_likes (post_id, user_id) VALUES (:postId, :userId) ON CONFLICT (post_id, user_id) DO NOTHING RETURNING 1)\s
+                            UPDATE posts SET like_count = like_count + 1 WHERE id = :postId AND EXISTS (SELECT 1 FROM inserted);""")
                 .param("postId", postId)
                 .param("userId", userId)
-                .query(Integer.class)
-                .single();
+                .update();
 
-        if (existing > 0) {
-            return new LikeResponse(postId, userId, false, false);
+        if(rowsAffected > 0) {
+            return new LikeResponse(postId, userId, true, false);
         }
+        return new LikeResponse(postId, userId, false, false);
 
-        jdbcClient.sql("INSERT INTO post_likes (post_id, user_id) VALUES (:postId, :userId)")
-                .param("postId", postId)
-                .param("userId", userId)
-                .update();
-
-        jdbcClient.sql("UPDATE posts SET like_count = like_count + 1 WHERE id = :postId")
-                .param("postId", postId)
-                .update();
-
-        return new LikeResponse(postId, userId, true, false);
     }
 
     public LikeResponse unlikePost(String postId, String userId) {
-        jdbcClient.sql("DELETE FROM post_likes WHERE post_id = :postId AND user_id = :userId")
+        int rowsAffected = jdbcClient.sql(""" 
+                With deleted as (DELETE FROM post_likes WHERE post_id = :postId AND user_id = :userId Returning 1)\s
+                    UPDATE posts SET like_count = like_count - 1 WHERE id = :postId AND EXISTS (Select 1 From deleted);""")
                 .param("postId", postId)
                 .param("userId", userId)
                 .update();
 
-        jdbcClient.sql("UPDATE posts SET like_count = like_count - 1 WHERE id = :postId")
-                .param("postId", postId)
-                .update();
+        if(rowsAffected  == 0)
+            return new LikeResponse(postId, userId, false, false);
+
 
         return new LikeResponse(postId, userId, false, true);
     }
